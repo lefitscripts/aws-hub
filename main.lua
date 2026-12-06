@@ -72,7 +72,7 @@ local Window = Rayfield:CreateWindow({
    Name = "AWS Hub | Delta",
    LoadingTitle = "Loading AWS Hub...",
    LoadingSubtitle = "by lefitscripts",
-   ConfigurationSaving = { Enabled = true, FolderName = "AWS_Hub", FileName = "MainConfig" },
+   ConfigurationSaving = { Enabled = false, FolderName = "AWS_Hub", FileName = "MainConfig" },
    KeySystem = false,
    ToggleUIKeybind = "RightShift",
 })
