@@ -1,6 +1,6 @@
---[[ AWS Hub | Full Release Edition (Remotes Connected) ]]
+--[[ AWS Hub | Dynamic Auto-Farm Edition ]]
 
--- 1. CORE
+-- 1. CORE & RATE LIMITER (Max 2.5x)
 getgenv().AWS = getgenv().AWS or {}
 local AWS = getgenv().AWS
 
@@ -21,13 +21,7 @@ function AWS:Wait(moduleName)
     task.wait(math.max(delay, 0.05))
 end
 
-function AWS:FlagSuspicious()
-    self.BackoffMultiplier = math.min(self.BackoffMultiplier * 1.5, 4.0)
-    self.BackoffUntil = tick() + 30
-    Rayfield:Notify({Title = "RATE LIMIT", Content = "Backing off for 30s.", Duration = 5, Image = "alert-triangle"})
-end
-
--- 2. UI (Rayfield)
+-- 2. UI
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Window = Rayfield:CreateWindow({
    Name = "AWS Hub | Delta",
@@ -39,9 +33,6 @@ local Window = Rayfield:CreateWindow({
 
 local TabTraining = Window:CreateTab("Training", "dumbbell")
 local TabBosses = Window:CreateTab("Bosses", "swords")
-local TabEvent = Window:CreateTab("Event", "calendar")
-local TabTokens = Window:CreateTab("Tokens", "coins")
-local TabSeason = Window:CreateTab("Season", "star")
 local TabEggs = Window:CreateTab("Eggs", "egg")
 local TabLegit = Window:CreateTab("Legit", "shield")
 local TabSettings = Window:CreateTab("Settings", "settings")
@@ -59,10 +50,30 @@ local function getRemote(name)
     return nil
 end
 
--- 4. TRAINING (workspace.Main / Main2 / Main3)
+-- 4. TRAINING (Умный поиск лучшей гантели)
+-- Ищем самую тяжелую гантель в радиусе взаимодействия
+local function GetBestDumbbell()
+    local bestDumbbell = nil
+    local maxWeight = 0
+    -- Ищем объекты с тегом "Dumbbell" или в имени которых есть "Dumbbell"
+    for _, obj in pairs(workspace:GetDescendants()) do
+        if obj:IsA("Model") or obj:IsA("Part") then
+            if obj.Name:lower():find("dumbbell") or obj.Name:lower():find("weight") then
+                -- Пытаемся вытащить вес из имени (например, "100kg Dumbbell")
+                local weight = tonumber(string.match(obj.Name, "%d+")) or 0
+                if weight >= maxWeight then
+                    maxWeight = weight
+                    bestDumbbell = obj
+                end
+            end
+        end
+    end
+    return bestDumbbell
+end
+
 TabTraining:CreateSection("Auto Training")
 TabTraining:CreateToggle({
-   Name = "Auto Train (Max Power)",
+   Name = "Auto Train (Heaviest Dumbbell)",
    CurrentValue = false,
    Flag = "Toggle_Train",
    Callback = function(Value)
@@ -70,21 +81,46 @@ TabTraining:CreateToggle({
        if Value then task.spawn(function()
            while AWS.AutoTrain do
                if AWS.LegitPause then task.wait(1) continue end
+               
+               local bestDB = GetBestDumbbell()
+               if bestDB then
+                   -- Проверка: можно ли его взять (если игра использует ProximityPrompt)
+                   local prompt = bestDB:FindFirstChildOfClass("ProximityPrompt")
+                   if prompt then
+                       fireproximityprompt(prompt)
+                   end
+               end
+               
+               -- Отправляем запрос на тренировку (9e9 = максимальная скорость)
                pcall(function()
                    if workspace:FindFirstChild("Main") then workspace.Main.RemoteEvent:FireServer(9e9) end
-                   if workspace:FindFirstChild("Main2") then workspace.Main2.RemoteEvent:FireServer(9e9) end
-                   if workspace:FindFirstChild("Main3") then workspace.Main3.RemoteEvent:FireServer(9e9) end
                end)
+               
                AWS:Wait("Train")
            end
        end) end
    end,
 })
 
--- 5. BOSSES (Auto Fight)
-TabBosses:CreateSection("Auto Bosses")
+-- 5. BOSSES (Рабочий Автобосс с выбором)
+-- Список боссов (можно дополнять)
+local BossList = {
+    "Starter Bully", "Teacher", "Gym Rat", "Mafia Boss", "Champion", 
+    "Rogue AI", "Mega Kraken", "Cyber Assassin", "Best Available"
+}
+local SelectedBoss = "Best Available"
+
+TabBosses:CreateSection("Auto Boss Settings")
+TabBosses:CreateDropdown({
+   Name = "Select Target Boss",
+   Options = BossList,
+   CurrentOption = SelectedBoss,
+   Flag = "Dropdown_Boss",
+   Callback = function(Option) SelectedBoss = Option end,
+})
+
 TabBosses:CreateToggle({
-   Name = "Auto Fight Boss (Crit Spam)",
+   Name = "Auto Fight Selected Boss (Crit every 5)",
    CurrentValue = false,
    Flag = "Toggle_Boss",
    Callback = function(Value)
@@ -93,28 +129,50 @@ TabBosses:CreateToggle({
            local clicks = 0
            while AWS.AutoBoss do
                if AWS.LegitPause then task.wait(1) continue end
+               
                pcall(function()
-                   local bossRemote = getRemote("BossClick") or getRemote("AttackBoss") or getRemote("Boss")
-                   if bossRemote then bossRemote:FireServer() end
+                   -- Ищем клик по боссу (может называться BossClick, Attack, Click)
+                   local clickRemote = getRemote("BossClick") or getRemote("AttackBoss") or getRemote("BossAttack")
+                   if clickRemote then
+                       clickRemote:FireServer(SelectedBoss) -- Передаем имя выбранного босса
+                   end
                end)
+               
                clicks = clicks + 1
-               -- Каждый 5-й клик - критический удар
+               -- Каждые 5 кликов делаем критический удар
                if clicks % 5 == 0 then
                    pcall(function()
-                       local critRemote = getRemote("Crit") or getRemote("CritHit")
-                       if critRemote then critRemote:FireServer() end
+                       local critRemote = getRemote("BossCrit") or getRemote("CritHit") or getRemote("Critical")
+                       if critRemote then
+                           critRemote:FireServer(SelectedBoss)
+                       end
                    end)
                end
+               
                AWS:Wait("Bosses")
            end
        end) end
    end,
 })
 
--- 6. EGGS (Auto Hatch + 50x Boost)
-TabEggs:CreateSection("Auto Hatch")
+-- 6. EGGS (Выбор яиц)
+local EggList = {
+    "Earth Egg", "Icy Egg", "Lava Egg", "Blackhole Egg", 
+    "Bunny Egg", "Ninja Egg", "Crayon Egg", "Best Available"
+}
+local SelectedEgg = "Best Available"
+
+TabEggs:CreateSection("Auto Hatch Settings")
+TabEggs:CreateDropdown({
+   Name = "Select Target Egg",
+   Options = EggList,
+   CurrentOption = SelectedEgg,
+   Flag = "Dropdown_Egg",
+   Callback = function(Option) SelectedEgg = Option end,
+})
+
 TabEggs:CreateToggle({
-   Name = "Auto Hatch Eggs (Bulk 50x)",
+   Name = "Auto Hatch Selected Egg (Bulk)",
    CurrentValue = false,
    Flag = "Toggle_Eggs",
    Callback = function(Value)
@@ -122,95 +180,33 @@ TabEggs:CreateToggle({
        if Value then task.spawn(function()
            while AWS.AutoEggs do
                if AWS.LegitPause then task.wait(1) continue end
+               
                pcall(function()
-                   local hatchRemote = getRemote("HatchEgg") or getRemote("OpenEgg")
+                   local hatchRemote = getRemote("HatchEgg") or getRemote("OpenEgg") or getRemote("BuyEgg")
                    if hatchRemote then
-                       -- Пробуем открыть сразу 50 яиц (если сервер разрешает буст)
-                       for i = 1, 5 do -- 5 запросов по 10 яиц (или 1 запрос на 50, зависит от remote)
-                           hatchRemote:FireServer()
+                       -- Отправляем несколько запросов (под буст 50x)
+                       for i = 1, 5 do 
+                           hatchRemote:FireServer(SelectedEgg) 
                        end
                    end
                end)
+               
                AWS:Wait("Eggs")
            end
        end) end
    end,
 })
 
--- 7. EVENT (Auto Event)
-TabEvent:CreateSection("Auto Events")
-TabEvent:CreateToggle({
-   Name = "Auto Event (Bunny / Chaos)",
-   CurrentValue = false,
-   Flag = "Toggle_Event",
-   Callback = function(Value)
-       AWS.AutoEvent = Value
-       if Value then task.spawn(function()
-           while AWS.AutoEvent do
-               if AWS.LegitPause then task.wait(1) continue end
-               pcall(function()
-                   local eventRemote = getRemote("EventClick") or getRemote("EventAction") or getRemote("BunnyClick")
-                   if eventRemote then eventRemote:FireServer() end
-               end)
-               AWS:Wait("Event")
-           end
-       end) end
-   end,
-})
-
--- 8. TOKENS (Auto Quests)
-TabTokens:CreateSection("Auto Token Quests")
-TabTokens:CreateToggle({
-   Name = "Auto Claim / Complete Tokens",
-   CurrentValue = false,
-   Flag = "Toggle_Tokens",
-   Callback = function(Value)
-       AWS.AutoTokens = Value
-       if Value then task.spawn(function()
-           while AWS.AutoTokens do
-               if AWS.LegitPause then task.wait(1) continue end
-               pcall(function()
-                   local tokenRemote = getRemote("TokenQuest") or getRemote("ClaimToken") or getRemote("Token")
-                   if tokenRemote then tokenRemote:FireServer() end
-               end)
-               AWS:Wait("Tokens")
-           end
-       end) end
-   end,
-})
-
--- 9. SEASON (Auto Quests - High Priority)
-TabSeason:CreateSection("Season Quests (High Priority)")
-TabSeason:CreateToggle({
-   Name = "Auto Season Quests",
-   CurrentValue = false,
-   Flag = "Toggle_Season",
-   Callback = function(Value)
-       AWS.AutoSeason = Value
-       if Value then task.spawn(function()
-           while AWS.AutoSeason do
-               if AWS.LegitPause then task.wait(1) continue end
-               pcall(function()
-                   local seasonRemote = getRemote("SeasonQuest") or getRemote("ClaimSeason") or getRemote("Season")
-                   if seasonRemote then seasonRemote:FireServer() end
-               end)
-               AWS:Wait("Season")
-           end
-       end) end
-   end,
-})
-
--- 10. LEGIT MODE
+-- 7. LEGIT MODE (Без изменений)
 local WATCHED_NAMES = {"LordJaii"}
 TabLegit:CreateSection("Stealth & Safety")
 TabLegit:CreateToggle({
-   Name = "Enable Legit Mode",
+   Name = "Enable Legit Mode (Pause on Admin)",
    CurrentValue = false,
    Flag = "Toggle_Legit",
    Callback = function(Value)
        AWS.LegitEnabled = Value
        if Value then
-           -- Детект админа
            task.spawn(function()
                while AWS.LegitEnabled do
                    for _, player in pairs(game:GetService("Players"):GetPlayers()) do
@@ -226,7 +222,7 @@ TabLegit:CreateToggle({
                    task.wait(5)
                end
            end)
-           -- Таймер 30 мин / 3 мин
+           
            task.spawn(function()
                while AWS.LegitEnabled do
                    task.wait(1800)
@@ -245,7 +241,7 @@ TabLegit:CreateToggle({
    end,
 })
 
--- 11. SETTINGS
+-- 8. SETTINGS
 TabSettings:CreateSection("Efficiency")
 TabSettings:CreateSlider({
    Name = "Efficiency Multiplier (Max 2.5x)",
@@ -253,22 +249,9 @@ TabSettings:CreateSlider({
    Callback = function(Value) AWS.CurrentEfficiency = math.min(Value, 2.5) end,
 })
 
-TabSettings:CreateSection("Anti-AFK")
-local antiAFKEnabled = true
-TabSettings:CreateToggle({
-   Name = "Enable Anti-AFK", CurrentValue = true, Flag = "Toggle_AFK",
-   Callback = function(Value) antiAFKEnabled = Value end,
-})
-game:GetService("Players").LocalPlayer.Idled:Connect(function()
-    if antiAFKEnabled then
-        game:GetService("VirtualUser"):CaptureController()
-        game:GetService("VirtualUser"):ClickButton2(Vector2.new(0, 0))
-    end
-end)
-
-TabSettings:CreateSection("Remote Scanner (Debug)")
+TabSettings:CreateSection("Debug & Utilities")
 TabSettings:CreateButton({
-   Name = "Scan & Print All Remotes",
+   Name = "Scan & Print All Remotes (F9)",
    Callback = function()
        print("=== SCANNING REMOTES ===")
        for _, obj in pairs(game:GetDescendants()) do
@@ -280,22 +263,5 @@ TabSettings:CreateButton({
    end,
 })
 
-TabSettings:CreateButton({
-   Name = "Test Auto-Connect (Print Detected)",
-   Callback = function()
-       local testNames = {"BossClick", "AttackBoss", "Boss", "HatchEgg", "OpenEgg", "EventClick", "EventAction", "BunnyClick", "TokenQuest", "ClaimToken", "SeasonQuest", "ClaimSeason"}
-       local found = {}
-       for _, name in ipairs(testNames) do
-           local r = getRemote(name)
-           if r then table.insert(found, r:GetFullName()) end
-       end
-       if #found > 0 then
-           print("Found remotes:", table.concat(found, ", "))
-       else
-           print("No known remotes found. Use 'Scan & Print All Remotes'.")
-       end
-   end,
-})
-
--- 12. STARTUP
-Rayfield:Notify({Title = "AWS Hub", Content = "Loaded. Max 2.5x. Remotes connected.", Duration = 5, Image = "check"})
+-- 9. STARTUP
+Rayfield:Notify({Title = "AWS Hub", Content = "Loaded. Dynamic Boss/Egg selection active.", Duration = 5, Image = "check"})
