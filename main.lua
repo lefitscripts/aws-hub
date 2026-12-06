@@ -1,241 +1,396 @@
--- AWS Hub - UI Foundation
--- Place this LocalScript inside StarterPlayerScripts.
+-- AWS HUB | Ducky-inspired UI
+-- LocalScript for StarterPlayer > StarterPlayerScripts
+-- UI prototype for your own Roblox Studio experience.
 
 local Players = game:GetService("Players")
-
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local guiParent = player:WaitForChild("PlayerGui")
 
-local oldGui = playerGui:FindFirstChild("AWSHub")
-if oldGui then
-    oldGui:Destroy()
-end
+local old = guiParent:FindFirstChild("AWSHub")
+if old then old:Destroy() end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "AWSHub"
 gui.ResetOnSpawn = false
-gui.Parent = playerGui
+gui.DisplayOrder = 100
+gui.Parent = guiParent
 
-local function create(class, props, parent)
+local C = {
+    window = Color3.fromRGB(20, 22, 24),
+    sidebar = Color3.fromRGB(17, 19, 21),
+    row = Color3.fromRGB(29, 32, 34),
+    rowHover = Color3.fromRGB(38, 42, 44),
+    white = Color3.fromRGB(230, 233, 234),
+    muted = Color3.fromRGB(135, 143, 146),
+    green = Color3.fromRGB(75, 220, 125),
+    border = Color3.fromRGB(48, 53, 55),
+}
+
+local function make(class, parent, props)
     local obj = Instance.new(class)
-    for key, value in pairs(props) do
-        obj[key] = value
+    for k, v in pairs(props or {}) do
+        obj[k] = v
     end
     obj.Parent = parent
     return obj
 end
 
-local black = Color3.fromRGB(13, 13, 15)
-local panel = Color3.fromRGB(20, 20, 23)
-local buttonColor = Color3.fromRGB(29, 29, 33)
-local green = Color3.fromRGB(70, 220, 130)
-local white = Color3.fromRGB(240, 240, 240)
-local gray = Color3.fromRGB(145, 145, 150)
+local function corner(obj, radius)
+    make("UICorner", obj, {
+        CornerRadius = UDim.new(0, radius or 5)
+    })
+end
 
-local main = create("Frame", {
-    Name = "Main",
-    Size = UDim2.fromOffset(570, 370),
-    Position = UDim2.new(0.5, -285, 0.5, -185),
-    BackgroundColor3 = black,
+local function stroke(obj, color, transparency)
+    make("UIStroke", obj, {
+        Color = color or C.border,
+        Transparency = transparency or 0,
+        Thickness = 1
+    })
+end
+
+local function label(parent, text, pos, size, textSize, color, font)
+    return make("TextLabel", parent, {
+        Text = text,
+        Position = pos,
+        Size = size,
+        BackgroundTransparency = 1,
+        TextColor3 = color or C.white,
+        TextSize = textSize or 13,
+        Font = font or Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center
+    })
+end
+
+-- Main window
+local main = make("Frame", gui, {
+    Name = "MainWindow",
+    Size = UDim2.fromOffset(590, 390),
+    Position = UDim2.new(0.5, -295, 0.5, -195),
+    BackgroundColor3 = C.window,
+    BackgroundTransparency = 0.10,
     BorderSizePixel = 0
-}, gui)
+})
+corner(main, 8)
+stroke(main)
 
-create("UICorner", {CornerRadius = UDim.new(0, 9)}, main)
-create("UIStroke", {
-    Color = Color3.fromRGB(48, 48, 53),
-    Thickness = 1
-}, main)
-
-local top = create("Frame", {
-    Size = UDim2.new(1, 0, 0, 45),
-    BackgroundColor3 = panel,
+-- Header
+local header = make("Frame", main, {
+    Size = UDim2.new(1, 0, 0, 43),
+    BackgroundColor3 = C.sidebar,
+    BackgroundTransparency = 0.05,
     BorderSizePixel = 0
-}, main)
+})
+corner(header, 8)
 
-create("UICorner", {CornerRadius = UDim.new(0, 9)}, top)
+label(header, "●", UDim2.fromOffset(13, 0),
+    UDim2.fromOffset(20, 43), 15, C.green,
+    Enum.Font.GothamBold)
 
-create("TextLabel", {
-    Text = "AWS HUB",
-    Font = Enum.Font.GothamBold,
-    TextSize = 17,
-    TextColor3 = white,
-    BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(17, 0),
-    Size = UDim2.fromOffset(150, 45),
-    TextXAlignment = Enum.TextXAlignment.Left
-}, top)
+label(header, "AWS HUB", UDim2.fromOffset(37, 0),
+    UDim2.fromOffset(110, 43), 13, C.white,
+    Enum.Font.GothamBold)
 
-local minimize = create("TextButton", {
+label(header, "Ultimate Wrestling Simulator",
+    UDim2.fromOffset(145, 0), UDim2.fromOffset(240, 43),
+    10, C.muted)
+
+local minimize = make("TextButton", header, {
     Text = "—",
+    Position = UDim2.new(1, -75, 0, 5),
+    Size = UDim2.fromOffset(32, 32),
+    BackgroundColor3 = C.row,
+    TextColor3 = C.white,
     Font = Enum.Font.GothamBold,
-    TextSize = 20,
-    TextColor3 = white,
-    BackgroundTransparency = 1,
-    Size = UDim2.fromOffset(42, 42),
-    Position = UDim2.new(1, -48, 0, 1)
-}, top)
+    TextSize = 16,
+    AutoButtonColor = true
+})
+corner(minimize, 5)
 
-local sidebar = create("Frame", {
-    Position = UDim2.fromOffset(0, 45),
-    Size = UDim2.new(0, 155, 1, -45),
-    BackgroundColor3 = panel,
+local close = make("TextButton", header, {
+    Text = "×",
+    Position = UDim2.new(1, -38, 0, 5),
+    Size = UDim2.fromOffset(32, 32),
+    BackgroundColor3 = C.row,
+    TextColor3 = C.white,
+    Font = Enum.Font.Gotham,
+    TextSize = 19,
+    AutoButtonColor = true
+})
+corner(close, 5)
+
+-- Sidebar
+local sidebar = make("Frame", main, {
+    Position = UDim2.fromOffset(0, 43),
+    Size = UDim2.new(0, 150, 1, -43),
+    BackgroundColor3 = C.sidebar,
+    BackgroundTransparency = 0.05,
     BorderSizePixel = 0
-}, main)
+})
 
-local content = create("Frame", {
-    Position = UDim2.fromOffset(155, 45),
-    Size = UDim2.new(1, -155, 1, -45),
+label(sidebar, "NAVIGATION", UDim2.fromOffset(13, 9),
+    UDim2.new(1, -20, 0, 20), 9, C.muted,
+    Enum.Font.GothamBold)
+
+local nav = make("Frame", sidebar, {
+    Position = UDim2.fromOffset(7, 37),
+    Size = UDim2.new(1, -14, 0, 250),
     BackgroundTransparency = 1
-}, main)
+})
 
-local pageTitle = create("TextLabel", {
-    Text = "Training",
-    Position = UDim2.fromOffset(20, 15),
-    Size = UDim2.new(1, -40, 0, 30),
+make("UIListLayout", nav, {
+    Padding = UDim.new(0, 5),
+    SortOrder = Enum.SortOrder.LayoutOrder
+})
+
+-- Content
+local content = make("Frame", main, {
+    Position = UDim2.fromOffset(150, 43),
+    Size = UDim2.new(1, -150, 1, -43),
     BackgroundTransparency = 1,
-    TextColor3 = white,
-    Font = Enum.Font.GothamBold,
-    TextSize = 20,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, content)
+    ClipsDescendants = true
+})
 
-local pages = {}
-local currentPage = nil
+local title = label(content, "Training",
+    UDim2.fromOffset(20, 12),
+    UDim2.new(1, -40, 0, 31), 19, C.white,
+    Enum.Font.GothamBold)
+
+label(content, "AWS HUB  /  CONTROL PANEL",
+    UDim2.fromOffset(20, 42),
+    UDim2.new(1, -40, 0, 17), 9, C.muted)
+
+local pageArea = make("Frame", content, {
+    Position = UDim2.fromOffset(15, 69),
+    Size = UDim2.new(1, -30, 1, -82),
+    BackgroundTransparency = 1
+})
+
+local currentPage = "Training"
+local navButtons = {}
 
 local function clearPage()
-    for _, child in ipairs(content:GetChildren()) do
-        if child ~= pageTitle then
-            child:Destroy()
-        end
+    for _, child in ipairs(pageArea:GetChildren()) do
+        child:Destroy()
     end
 end
 
-local function addLabel(parent, text, y)
-    return create("TextLabel", {
-        Text = text,
-        Position = UDim2.fromOffset(20, y),
-        Size = UDim2.new(1, -40, 0, 30),
-        BackgroundTransparency = 1,
-        TextColor3 = white,
-        Font = Enum.Font.Gotham,
-        TextSize = 14,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, parent)
-end
-
-local function addSearch(placeholder, y)
-    local search = create("TextBox", {
-        PlaceholderText = placeholder,
-        Text = "",
-        Position = UDim2.fromOffset(20, y),
-        Size = UDim2.new(1, -40, 0, 36),
-        BackgroundColor3 = buttonColor,
-        TextColor3 = white,
-        PlaceholderColor3 = gray,
-        Font = Enum.Font.Gotham,
-        TextSize = 13,
-        ClearTextOnFocus = false
-    }, content)
-
-    create("UICorner", {CornerRadius = UDim.new(0, 6)}, search)
-    return search
-end
-
-local function addToggle(parent, text, y)
-    local state = false
-
-    local row = create("Frame", {
-        Position = UDim2.fromOffset(20, y),
-        Size = UDim2.new(1, -40, 0, 38),
-        BackgroundColor3 = buttonColor,
+local function makeRow(text, y, height)
+    local row = make("Frame", pageArea, {
+        Position = UDim2.fromOffset(0, y),
+        Size = UDim2.new(1, 0, 0, height or 42),
+        BackgroundColor3 = C.row,
         BorderSizePixel = 0
-    }, parent)
+    })
+    corner(row, 5)
 
-    create("UICorner", {CornerRadius = UDim.new(0, 6)}, row)
+    label(row, text, UDim2.fromOffset(12, 0),
+        UDim2.new(1, -100, 1, 0), 12, C.white)
 
-    create("TextLabel", {
-        Text = text,
-        Position = UDim2.fromOffset(12, 0),
-        Size = UDim2.new(1, -70, 1, 0),
-        BackgroundTransparency = 1,
-        TextColor3 = white,
-        Font = Enum.Font.Gotham,
-        TextSize = 13,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, row)
+    return row
+end
 
-    local toggle = create("TextButton", {
-        Text = "OFF",
-        Position = UDim2.new(1, -57, 0.5, -12),
-        Size = UDim2.fromOffset(46, 24),
-        BackgroundColor3 = Color3.fromRGB(65, 65, 70),
-        TextColor3 = white,
+local states = {}
+
+local function addToggle(id, text, y, default)
+    local row = makeRow(text, y, 42)
+    local enabled = default or false
+    states[id] = enabled
+
+    local toggle = make("TextButton", row, {
+        Text = enabled and "ON" or "OFF",
+        Position = UDim2.new(1, -65, 0.5, -12),
+        Size = UDim2.fromOffset(53, 24),
+        BackgroundColor3 = enabled and C.green or Color3.fromRGB(65, 69, 71),
+        TextColor3 = enabled and Color3.fromRGB(15, 20, 17) or C.white,
         Font = Enum.Font.GothamBold,
         TextSize = 10
-    }, row)
-
-    create("UICorner", {CornerRadius = UDim.new(1, 0)}, toggle)
+    })
+    corner(toggle, 12)
 
     toggle.MouseButton1Click:Connect(function()
-        state = not state
-        toggle.Text = state and "ON" or "OFF"
-        toggle.BackgroundColor3 = state and green or Color3.fromRGB(65, 65, 70)
-        toggle.TextColor3 = state and black or white
+        enabled = not enabled
+        states[id] = enabled
+        toggle.Text = enabled and "ON" or "OFF"
+        toggle.BackgroundColor3 = enabled and C.green
+            or Color3.fromRGB(65, 69, 71)
+        toggle.TextColor3 = enabled
+            and Color3.fromRGB(15, 20, 17) or C.white
     end)
+end
 
-    return function()
-        return state
+local function addSearch(placeholder, y, items)
+    local box = make("TextBox", pageArea, {
+        PlaceholderText = placeholder,
+        Text = "",
+        Position = UDim2.fromOffset(0, y),
+        Size = UDim2.new(1, 0, 0, 34),
+        BackgroundColor3 = C.row,
+        TextColor3 = C.white,
+        PlaceholderColor3 = C.muted,
+        Font = Enum.Font.Gotham,
+        TextSize = 12,
+        ClearTextOnFocus = false
+    })
+    corner(box, 5)
+
+    local results = make("Frame", pageArea, {
+        Position = UDim2.fromOffset(0, y + 42),
+        Size = UDim2.new(1, 0, 0, 180),
+        BackgroundTransparency = 1
+    })
+
+    local function refresh()
+        for _, child in ipairs(results:GetChildren()) do
+            child:Destroy()
+        end
+
+        local query = string.lower(box.Text)
+        local shown = 0
+
+        for _, item in ipairs(items) do
+            if query == "" or string.find(string.lower(item), query, 1, true) then
+                shown += 1
+                local result = make("TextLabel", results, {
+                    Text = item,
+                    Position = UDim2.fromOffset(0, (shown - 1) * 34),
+                    Size = UDim2.new(1, 0, 0, 29),
+                    BackgroundColor3 = C.row,
+                    TextColor3 = C.white,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 11,
+                    TextXAlignment = Enum.TextXAlignment.Left
+                })
+                corner(result, 4)
+            end
+        end
+
+        if shown == 0 then
+            label(results, "No results found",
+                UDim2.fromOffset(5, 0),
+                UDim2.new(1, -10, 0, 28), 11, C.muted)
+        end
     end
+
+    box:GetPropertyChangedSignal("Text"):Connect(refresh)
+    refresh()
 end
 
 local function showPage(name)
     currentPage = name
+    title.Text = name
     clearPage()
-    pageTitle.Text = name
 
     if name == "Training" then
-        addLabel(content, "Training information", 65)
-        addToggle(content, "Training Assistant", 105)
+        addToggle("TrainingAssistant", "Training Assistant", 0, false)
+        addToggle("TrainingInfo", "Show Training Information", 49, true)
 
     elseif name == "Bosses" then
-        addSearch("Search bosses...", 65)
-        addLabel(content, "Boss information will appear here", 115)
+        addSearch("Search bosses...", 0, {
+            "Weakling", "Nerd", "Bully"
+        })
 
     elseif name == "Eggs" then
-        addSearch("Search eggs...", 65)
-        addToggle(content, "Hide Opening Animation", 115)
-        addLabel(content, "Egg information will appear here", 165)
+        addSearch("Search eggs...", 0, {
+            "Chicken Egg", "Wooden Egg", "Forest Egg"
+        })
+        addToggle("HideEggAnimation", "Hide Opening Animation", 230, false)
 
     elseif name == "Tokens" then
-        addToggle(content, "Auto Tokens", 65)
-        addLabel(content, "Duration", 115)
+        addToggle("AutoTokens", "Auto Tokens", 0, false)
 
-        local duration = create("TextButton", {
+        label(pageArea, "FUNCTION DURATION",
+            UDim2.fromOffset(2, 55),
+            UDim2.new(1, -4, 0, 20), 9, C.muted,
+            Enum.Font.GothamBold)
+
+        local duration = make("TextButton", pageArea, {
             Text = "30 Minutes  ▼",
-            Position = UDim2.fromOffset(20, 150),
-            Size = UDim2.fromOffset(180, 34),
-            BackgroundColor3 = buttonColor,
-            TextColor3 = white,
+            Position = UDim2.fromOffset(0, 82),
+            Size = UDim2.fromOffset(175, 34),
+            BackgroundColor3 = C.row,
+            TextColor3 = C.white,
             Font = Enum.Font.Gotham,
-            TextSize = 12
-        }, content)
+            TextSize = 11
+        })
+        corner(duration, 5)
 
-        create("UICorner", {CornerRadius = UDim.new(0, 6)}, duration)
-
-        local options = {"30 Minutes", "1 Hour", "3 Hours", "6 Hours"}
-        local index = 1
+        local choices = {"30 Minutes", "1 Hour", "3 Hours", "6 Hours"}
+        local selected = 1
 
         duration.MouseButton1Click:Connect(function()
-            index = index % #options + 1
-            duration.Text = options[index] .. "  ▼"
+            selected = selected % #choices + 1
+            duration.Text = choices[selected] .. "  ▼"
+        end)
+
+        local timerLabel = label(pageArea, "Timer: Not running",
+            UDim2.fromOffset(0, 128),
+            UDim2.new(1, -5, 0, 25), 11, C.muted)
+
+        local start = make("TextButton", pageArea, {
+            Text = "Start Timer",
+            Position = UDim2.fromOffset(0, 162),
+            Size = UDim2.fromOffset(115, 32),
+            BackgroundColor3 = C.green,
+            TextColor3 = Color3.fromRGB(15, 20, 17),
+            Font = Enum.Font.GothamBold,
+            TextSize = 11
+        })
+        corner(start, 5)
+
+        local running = false
+        local secondsLeft = 0
+
+        local lengths = {1800, 3600, 10800, 21600}
+
+        start.MouseButton1Click:Connect(function()
+            if running then
+                running = false
+                start.Text = "Start Timer"
+                timerLabel.Text = "Timer: Stopped"
+                return
+            end
+
+            running = true
+            secondsLeft = lengths[selected]
+            start.Text = "Stop Timer"
+
+            task.spawn(function()
+                while running and secondsLeft > 0 do
+                    local h = math.floor(secondsLeft / 3600)
+                    local m = math.floor((secondsLeft % 3600) / 60)
+                    local s = secondsLeft % 60
+
+                    timerLabel.Text = string.format(
+                        "Time remaining: %02d:%02d:%02d", h, m, s
+                    )
+
+                    task.wait(1)
+                    secondsLeft -= 1
+                end
+
+                if running then
+                    running = false
+                    start.Text = "Start Timer"
+                    timerLabel.Text = "Timer finished"
+                end
+            end)
         end)
 
     elseif name == "Settings" then
-        addToggle(content, "Notifications", 65)
-        addToggle(content, "LEGIT Mode", 110)
-        addToggle(content, "Anti-AFK", 155)
-        addLabel(content, "AWS Hub UI Prototype", 215)
-        addLabel(content, "Version 1.0", 245)
+        addToggle("LegitMode", "LEGIT Mode", 0, true)
+        addToggle("AntiAFK", "Anti-AFK", 49, true)
+        addToggle("Notifications", "Notifications", 98, true)
+
+        label(pageArea, "AWS HUB UI PROTOTYPE",
+            UDim2.fromOffset(2, 165),
+            UDim2.new(1, -4, 0, 20), 9, C.muted,
+            Enum.Font.GothamBold)
+
+        label(pageArea, "Version 1.0",
+            UDim2.fromOffset(2, 190),
+            UDim2.new(1, -4, 0, 20), 11, C.white)
     end
 end
 
@@ -248,48 +403,50 @@ local tabs = {
 }
 
 for index, data in ipairs(tabs) do
-    local name = data[1]
+    local name, icon = data[1], data[2]
 
-    local tab = create("TextButton", {
-        Text = data[2] .. "  " .. name,
-        Position = UDim2.fromOffset(9, 12 + (index - 1) * 47),
-        Size = UDim2.new(1, -18, 0, 38),
-        BackgroundColor3 = buttonColor,
-        TextColor3 = gray,
+    local button = make("TextButton", nav, {
+        Name = name,
+        Text = icon .. "   " .. name,
+        Size = UDim2.new(1, 0, 0, 38),
+        BackgroundColor3 = C.row,
+        TextColor3 = C.muted,
         Font = Enum.Font.GothamMedium,
-        TextSize = 12
-    }, sidebar)
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        AutoButtonColor = true,
+        LayoutOrder = index
+    })
+    corner(button, 5)
 
-    create("UICorner", {CornerRadius = UDim.new(0, 6)}, tab)
-
-    tab.MouseButton1Click:Connect(function()
-        for _, item in ipairs(sidebar:GetChildren()) do
-            if item:IsA("TextButton") then
-                item.BackgroundColor3 = buttonColor
-                item.TextColor3 = gray
-            end
+    button.MouseButton1Click:Connect(function()
+        for _, other in pairs(navButtons) do
+            other.BackgroundColor3 = C.row
+            other.TextColor3 = C.muted
         end
 
-        tab.BackgroundColor3 = Color3.fromRGB(38, 55, 45)
-        tab.TextColor3 = green
+        button.BackgroundColor3 = Color3.fromRGB(37, 55, 44)
+        button.TextColor3 = C.green
         showPage(name)
     end)
 
-    pages[name] = tab
+    navButtons[name] = button
 end
 
-local eye = create("TextButton", {
+-- Minimize / restore eye button
+local eye = make("TextButton", gui, {
+    Name = "RestoreButton",
     Text = "◉",
     Visible = false,
-    Position = UDim2.new(1, -65, 0, 20),
-    Size = UDim2.fromOffset(45, 40),
-    BackgroundColor3 = panel,
-    TextColor3 = green,
+    Position = UDim2.new(0, 15, 0.5, -22),
+    Size = UDim2.fromOffset(44, 44),
+    BackgroundColor3 = C.window,
+    TextColor3 = C.green,
     Font = Enum.Font.GothamBold,
     TextSize = 20
-}, gui)
-
-create("UICorner", {CornerRadius = UDim.new(0, 8)}, eye)
+})
+corner(eye, 8)
+stroke(eye)
 
 minimize.MouseButton1Click:Connect(function()
     main.Visible = false
@@ -301,6 +458,10 @@ eye.MouseButton1Click:Connect(function()
     eye.Visible = false
 end)
 
+close.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+navButtons.Training.BackgroundColor3 = Color3.fromRGB(37, 55, 44)
+navButtons.Training.TextColor3 = C.green
 showPage("Training")
-pages.Training.BackgroundColor3 = Color3.fromRGB(38, 55, 45)
-pages.Training.TextColor3 = green
